@@ -690,8 +690,12 @@ _TF_ATTRIBUTES: dict[str, tuple[str, str, str, str | None]] = {
     "CKV_AWS_157": ("multi_az", "true",
                     "A standby in a second availability zone protects against an AZ outage.",
                     "Roughly doubles the instance cost."),
-    "CKV_AWS_353": ("performance_insights_enabled", "true",
-                    "Performance Insights gives visibility into database load for incident analysis.", None),
+}
+# Checks whose safe fix needs a decision the tool cannot make (manual review, with the reason).
+_TF_MANUAL = {
+    "CKV_AWS_353": "enabling Performance Insights also requires choosing a customer-managed KMS key "
+                   "(otherwise Checkov raises CKV_AWS_354); decide which key and add both settings",
+    "CKV_AWS_118": "enhanced monitoring needs an IAM role for RDS monitoring that does not exist yet",
 }
 _TF_LOG_EXPORTS = {"postgres": '["postgresql", "upgrade"]', "mysql": '["audit", "error", "general", "slowquery"]',
                    "mariadb": '["audit", "error", "general", "slowquery"]'}
@@ -725,6 +729,8 @@ def _tf_set_attribute(lines: list[str], block: tuple[int, int], attribute: str, 
 def fix_terraform(source: str, finding: Any) -> PatchProposal:
     lines = source.splitlines()
     check = finding.rule_id
+    if check in _TF_MANUAL:
+        raise NotFixable(_TF_MANUAL[check])
     block = _tf_block(lines, finding.line_number or 1)
     if check in _TF_ATTRIBUTES:
         attribute, value, explanation, behaviour = _TF_ATTRIBUTES[check]

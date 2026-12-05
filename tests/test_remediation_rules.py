@@ -28,8 +28,9 @@ def test_every_planted_finding_gets_a_valid_patch_except_documented_gaps(all_fin
         result = validate_patch(proposal, language_for(finding.file_path))
         assert result["passed"], (finding.rule_id, result)
         assert proposal.explanation and proposal.generated_by == "rule-based"
-    # Enhanced monitoring needs an IAM role that does not exist in the demo: manual review.
-    assert not_fixable == ["CKV_AWS_118"]
+    # Manual review with a reason: enhanced monitoring needs an IAM role; Performance Insights needs a
+    # KMS key decision (re-validation showed the naive fix introduces CKV_AWS_354).
+    assert sorted(not_fixable) == ["CKV_AWS_118", "CKV_AWS_353"]
 
 
 def _by(findings, **kw):

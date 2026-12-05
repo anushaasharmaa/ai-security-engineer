@@ -90,10 +90,16 @@ def test_scanner_selection_and_fingerprints(all_findings):
     assert fingerprint(moved) == fingerprint(sast)                # line-independent
 
 
+IAC_TEMPLATES = ["CKV_AWS_24", "CKV_AWS_16", "CKV_AWS_17", "CKV_AWS_161", "CKV_AWS_293", "CKV_AWS_157",
+                 "CKV_AWS_129", "CKV_AWS_226", "CKV_DOCKER_2", "CKV_DOCKER_3", "CKV_DOCKER_4"]
+
+
 @pytest.mark.skipif(not shutil.which("checkov"), reason="Checkov is needed for IaC re-validation")
-def test_iac_fix_is_resolved_by_checkov(all_findings, tmp_path):
-    """Regression: the SSH CIDR fix used an unset variable, which Checkov (correctly) still fails."""
-    finding = _by(all_findings, rule_id="CKV_AWS_24")
+@pytest.mark.parametrize("rule_id", IAC_TEMPLATES)
+def test_every_iac_template_is_resolved_by_checkov(all_findings, tmp_path, rule_id):
+    """Each IaC fix must resolve its check without raising another one. Regressions found in CI:
+    CKV_AWS_24 (unset CIDR variable) and CKV_AWS_353 (introduced CKV_AWS_354, now manual review)."""
+    finding = _by(all_findings, rule_id=rule_id)
     patch = generate_rule_based((ROOT / finding.file_path).read_text(), finding)
     result = _verify(finding, patch.patched_file, tmp_path)
-    assert result["verdict"] == "RESOLVED", result["summary"]
+    assert result["verdict"] == "RESOLVED", (rule_id, result["summary"], result["introduced"])

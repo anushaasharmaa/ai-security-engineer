@@ -32,7 +32,7 @@ is estimated.
 | Dashboard | Counts, table, one detail panel | 6 tabs: overview charts, filterable findings + AI analysis + RAG + agent trace, prioritised worklist + batch + graph view, remediation review & actions, verification reports, audit log |
 | CI | Scan + test jobs, 2 scanners | Scan (4 scanners + image), test, AI investigate/verify job with report artifact; separate human-approved remediation workflow; pinned, checksum-verified scanners; least privilege |
 | Docker | Database only | Database + API + dashboard image (scanners and embedding model baked in, non-root, health checks, localhost-only ports) |
-| Tests | 81 | **176** |
+| Tests | 81 | **186** |
 
 ## Verified results (final)
 
@@ -50,8 +50,11 @@ is estimated.
 
 ### Remediation and re-validation (rule templates, real scanners, real target tests)
 
-* 28 of 29 findings receive a patch that passes the validation gate. The exception, `CKV_AWS_118` (RDS enhanced
-  monitoring), needs an IAM role that does not exist in the demo, so it is routed to manual review.
+* 27 of 29 findings receive a patch that passes the validation gate. Two go to manual review with a stated
+  reason: `CKV_AWS_118` (RDS enhanced monitoring needs an IAM role that does not exist in the demo) and
+  `CKV_AWS_353` (Performance Insights: CI re-validation showed that simply enabling it raises `CKV_AWS_354`,
+  which needs a customer-managed KMS key decision).
+* All 11 IaC fix templates are re-validated against the real Checkov by the test suite.
 * All 8 Semgrep patches verified **RESOLVED** in the sandbox, with 0 new findings and 0 functional-test
   regressions; 7 of them flip their matching security-regression test from failing to passing (pickle → JSON
   as well, after its test was made robust to Flask's testing mode).
@@ -81,7 +84,7 @@ The opt-in real-LLM test module (`tests/test_llm_integration.py`) passed 3/3 aga
 | Run | Result |
 |---|---|
 | Midterm baseline (before changes) | 81 tests: 76 passed, 5 failed |
-| Final, full suite (`python -m pytest`) | **176 tests: 173 passed, 3 skipped, 0 failed** (≈2 min) |
+| Final, full suite (`python -m pytest`) | **186 tests: 183 passed, 3 skipped, 0 failed** (≈2 min) |
 | Skipped | the 3 opt-in real-LLM tests (run separately: **3 passed**) |
 | Workflows | `actionlint` clean; every pinned scanner release asset and PyPI version confirmed to exist |
 
@@ -106,6 +109,9 @@ Midterm tests that were changed, and why:
   Terraform template (Checkov fails a security group whose CIDR comes from a variable without a default); it was
   fixed (private `10.0.0.0/8` default) and a Checkov re-validation test was added. Container-image CVEs go to
   manual review (no file in the repository to patch).
+* Second run (after that fix): all jobs passed; 23 RESOLVED, 1 PARTIALLY_RESOLVED — the `CKV_AWS_353` template
+  introduced `CKV_AWS_354`, so that check now goes to manual review and every IaC template is re-validated with
+  Checkov in the test suite.
 
 ## Not verified here (needs credentials)
 

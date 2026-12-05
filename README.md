@@ -41,7 +41,7 @@ Human approval (dashboard / API / remediation.yml with a protected environment)
 | `dashboard/` | Streamlit security-operations dashboard (talks to the API over HTTP only) |
 | `test-repo/` | Isolated, intentionally vulnerable demo target (+ its own behaviour tests used by re-validation) |
 | `scripts/` | `run_pipeline.py` (scan → store), `ci_pipeline.py` (AI stages in CI), `remediate.py` (one finding → draft PR) |
-| `tests/` | 176 tests: parsers, normalization, DB, RAG, LLM, LangGraph, remediation, verification, GitHub, API, dashboard, workflows, end-to-end |
+| `tests/` | 186 tests: parsers, normalization, DB, RAG, LLM, LangGraph, remediation, verification, GitHub, API, dashboard, workflows, end-to-end |
 
 ## Technologies
 
@@ -179,7 +179,7 @@ as the automatic fallback.
 Rule templates (AST-based for Python) cover every planted issue: parameterized SQL, argument-list subprocess,
 AST arithmetic evaluator instead of `eval`, JSON instead of pickle, `html.escape`, PBKDF2 for passwords,
 environment variables for secrets, minimal dependency upgrades that fix every CVE of the package, Dockerfile
-`USER`/`HEALTHCHECK`/`COPY`, Terraform CIDR restriction and RDS hardening. LLM patches are constrained to the code
+`USER`/`HEALTHCHECK`/`COPY`, Terraform CIDR restriction and RDS hardening (checks needing a human decision, such as a KMS key, go to manual review with the reason). LLM patches are constrained to the code
 shown to the model. **Every** patch passes a validation gate: syntax, structure preserved (no de-indented code,
 no removed functions), bounded size, no new dangerous calls, no secrets or redaction markers.
 
@@ -230,7 +230,7 @@ Interactive docs at `/docs`. Midterm endpoints are unchanged (responses gained o
 ## Tests
 
 ```bash
-python -m pytest                       # 176 tests; DB tests need `docker compose up -d db`
+python -m pytest                       # 186 tests; DB tests need `docker compose up -d db`
 LLM_INTEGRATION=1 LLM_INTEGRATION_BASE_URL=http://127.0.0.1:11434/v1 \
 LLM_INTEGRATION_MODEL=qwen2.5-coder:3b python -m pytest tests/test_llm_integration.py   # opt-in real LLM
 actionlint .github/workflows/*.yml     # workflow lint
@@ -238,7 +238,7 @@ actionlint .github/workflows/*.yml     # workflow lint
 
 The normal suite never calls a real LLM or GitHub (scripted LLM and a stateful fake GitHub API instead); scanner
 and re-validation tests use the real scanners and skip with a reason when one is missing. Latest local run:
-**176 collected, 173 passed, 3 skipped (the opt-in real-LLM tests), 0 failed**; the opt-in real-LLM tests:
+**186 collected, 183 passed, 3 skipped (the opt-in real-LLM tests), 0 failed**; the opt-in real-LLM tests:
 **3 passed** with `qwen2.5-coder:3b` via Ollama. Details in [docs/midterm-vs-final.md](docs/midterm-vs-final.md).
 
 ## What still requires real credentials
