@@ -88,3 +88,12 @@ def test_scanner_selection_and_fingerprints(all_findings):
     assert scanners_for(iac, "test-repo/Dockerfile") == ["gitleaks", "checkov"]
     moved = sast.model_copy(update={"line_number": 99})
     assert fingerprint(moved) == fingerprint(sast)                # line-independent
+
+
+@pytest.mark.skipif(not shutil.which("checkov"), reason="Checkov is needed for IaC re-validation")
+def test_iac_fix_is_resolved_by_checkov(all_findings, tmp_path):
+    """Regression: the SSH CIDR fix used an unset variable, which Checkov (correctly) still fails."""
+    finding = _by(all_findings, rule_id="CKV_AWS_24")
+    patch = generate_rule_based((ROOT / finding.file_path).read_text(), finding)
+    result = _verify(finding, patch.patched_file, tmp_path)
+    assert result["verdict"] == "RESOLVED", result["summary"]

@@ -760,11 +760,15 @@ def fix_terraform(source: str, finding: Any) -> PatchProposal:
         if not re.search(r'variable\s+"admin_cidr_blocks"', source):
             new += ["", 'variable "admin_cidr_blocks" {',
                     '  description = "CIDR ranges allowed to reach administrative ports (e.g. your VPN). Never 0.0.0.0/0."',
-                    "  type        = list(string)", "}"]
+                    "  type        = list(string)",
+                    # A private default keeps the rule closed to the internet even if nobody sets it
+                    # (Checkov - rightly - treats an unset variable as possibly 0.0.0.0/0).
+                    '  default     = ["10.0.0.0/8"]', "}"]
         explanation = (f"Port {port} was open to the whole internet (0.0.0.0/0), exposing it to automated "
                        "brute-force and exploitation. The rule now only allows the ranges in the new "
-                       "admin_cidr_blocks variable, which has no default so every environment must choose.")
-        behaviour = "Administrators must connect from an address in admin_cidr_blocks (e.g. a VPN or bastion)."
+                       "admin_cidr_blocks variable, which defaults to the private 10.0.0.0/8 network.")
+        behaviour = ("Administrators must connect from an address in admin_cidr_blocks (default 10.0.0.0/8, "
+                     "e.g. through a VPN or bastion); set it per environment to your real admin range.")
     else:
         raise NotFixable(f"no template for {check}")
     return _proposal(finding, source, "\n".join(new) + ("\n" if source.endswith("\n") else ""),

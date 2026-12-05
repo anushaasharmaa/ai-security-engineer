@@ -32,7 +32,7 @@ is estimated.
 | Dashboard | Counts, table, one detail panel | 6 tabs: overview charts, filterable findings + AI analysis + RAG + agent trace, prioritised worklist + batch + graph view, remediation review & actions, verification reports, audit log |
 | CI | Scan + test jobs, 2 scanners | Scan (4 scanners + image), test, AI investigate/verify job with report artifact; separate human-approved remediation workflow; pinned, checksum-verified scanners; least privilege |
 | Docker | Database only | Database + API + dashboard image (scanners and embedding model baked in, non-root, health checks, localhost-only ports) |
-| Tests | 81 | **175** |
+| Tests | 81 | **176** |
 
 ## Verified results (final)
 
@@ -81,7 +81,7 @@ The opt-in real-LLM test module (`tests/test_llm_integration.py`) passed 3/3 aga
 | Run | Result |
 |---|---|
 | Midterm baseline (before changes) | 81 tests: 76 passed, 5 failed |
-| Final, full suite (`python -m pytest`) | **175 tests: 172 passed, 3 skipped, 0 failed** (≈2 min) |
+| Final, full suite (`python -m pytest`) | **176 tests: 173 passed, 3 skipped, 0 failed** (≈2 min) |
 | Skipped | the 3 opt-in real-LLM tests (run separately: **3 passed**) |
 | Workflows | `actionlint` clean; every pinned scanner release asset and PyPI version confirmed to exist |
 
@@ -96,8 +96,19 @@ Midterm tests that were changed, and why:
 * `test_workflow.py` rewritten for the new workflows; `test_end_to_end.py` keeps the midterm assertions on the
   Semgrep + Gitleaks subset and adds the four-scanner Detect → Verify test.
 
-## Not verified here (needs credentials or GitHub)
+### GitHub Actions (first run, PR #1)
+
+* **Detect** passed: all four scanners plus a Trivy scan of the demo image built in CI.
+* **Tests** passed on GitHub's Linux runner: 171 passed, 0 failed, 4 skipped (3 opt-in real-LLM tests, and the
+  semantic-embedding test because the runner has no cached model).
+* **Investigate & verify** passed: MiniLM ingestion, LangGraph investigation of 40 findings, 23 patch proposals,
+  each re-scanned in a sandbox: 22 RESOLVED, 1 UNRESOLVED. The unresolved one was a real defect in the SSH-CIDR
+  Terraform template (Checkov fails a security group whose CIDR comes from a variable without a default); it was
+  fixed (private `10.0.0.0/8` default) and a Checkov re-validation test was added. Container-image CVEs go to
+  manual review (no file in the repository to patch).
+
+## Not verified here (needs credentials)
 
 * Draft PR creation against github.com — implemented and tested with a fake GitHub API; needs a `GITHUB_TOKEN`.
 * A hosted LLM API — implemented; only a local model was available.
-* The GitHub Actions runs themselves — linted and each command executed locally, not yet run on GitHub.
+
