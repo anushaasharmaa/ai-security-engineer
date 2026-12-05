@@ -1,0 +1,5 @@
+# INTENTIONALLY OUTDATED DEMO DEPENDENCIES - DO NOT INSTALL IN PRODUCTION.
+# Pinned to versions with published CVEs so Trivy has something to report.
+flask==2.2.2
+requests==2.25.1
+PyYAML==5.3.1

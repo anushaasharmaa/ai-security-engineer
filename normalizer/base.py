@@ -1,6 +1,8 @@
 """Parser interface and registry.
 
-To add a scanner in the final phase (e.g. Trivy, Checkov):
+Registered parsers: semgrep, gitleaks, trivy, checkov (see normalizer/__init__.py).
+
+To add another scanner:
     1. Subclass ScannerParser in a new module.
     2. Call register_parser(MyParser()).
 Nothing else in the pipeline needs to change.

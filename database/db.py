@@ -70,6 +70,28 @@ def init_db() -> None:
             f"Driver said: {str(exc.orig).strip()}"
         ) from exc
     Base.metadata.create_all(engine)
+    _add_missing_columns(engine)
+
+
+# Columns added after the midterm. create_all() never alters an existing table,
+# so databases created by the midterm version get them here (idempotent).
+_FINDING_COLUMNS_V2 = {
+    "category": "VARCHAR(20)",
+    "owasp": "VARCHAR(100)",
+    "cve": "VARCHAR(50)",
+    "package_name": "VARCHAR(255)",
+    "installed_version": "VARCHAR(100)",
+    "fixed_version": "VARCHAR(255)",
+    "resource": "VARCHAR(255)",
+    "\"references\"": "JSONB DEFAULT '[]'::jsonb",
+}
+
+
+def _add_missing_columns(engine: Engine) -> None:
+    with engine.begin() as conn:
+        for column, ddl in _FINDING_COLUMNS_V2.items():
+            # Names and types are constants above, never user input.
+            conn.execute(text(f"ALTER TABLE findings ADD COLUMN IF NOT EXISTS {column} {ddl}"))
 
 
 def check_connection() -> bool:

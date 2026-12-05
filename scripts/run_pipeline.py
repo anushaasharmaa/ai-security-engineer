@@ -1,7 +1,9 @@
 """
-Run the whole midterm pipeline locally, without GitHub Actions:
+Run the detection pipeline locally, without GitHub Actions:
 
-    scan (Semgrep + Gitleaks) -> normalize -> POST to the API -> print summary
+    scan (Semgrep + Gitleaks + Trivy + Checkov) -> normalize -> POST to the API -> print summary
+
+Then investigate / remediate / verify from the dashboard (or scripts.ci_pipeline / scripts.remediate).
 
     python -m scripts.run_pipeline                 # scan test-repo/
     python -m scripts.run_pipeline --skip-scan     # reuse reports/*.json, e.g. artifacts downloaded from CI
@@ -21,7 +23,7 @@ from dotenv import load_dotenv
 
 from normalizer import NormalizationError
 from normalizer.__main__ import normalize_reports
-from scanners.run_scans import ScannerError, run_all
+from scanners.run_scans import ALL_SCANNERS, ScannerError, run_all, scanner_available
 
 load_dotenv()
 
@@ -40,7 +42,8 @@ def post_findings(api_url: str, findings: list[dict]) -> dict:
 
     if not findings:
         return {"received": 0, "created": 0, "duplicates": 0}
-    response = httpx.post(f"{api_url}/findings", json=findings, timeout=30)
+    headers = {"X-API-Key": os.environ["API_AUTH_TOKEN"]} if os.getenv("API_AUTH_TOKEN") else {}
+    response = httpx.post(f"{api_url}/findings", json=findings, timeout=30, headers=headers)
     if response.status_code != 201:
         raise RuntimeError(f"POST /findings failed with {response.status_code}: {response.text[:300]}")
     return response.json()
@@ -51,17 +54,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--target", default="test-repo", help="directory to scan")
     parser.add_argument("--reports", default="reports", help="directory for raw and normalized reports")
     parser.add_argument("--api-url", default=os.getenv("API_URL", "http://localhost:8000"))
-    parser.add_argument("--skip-scan", action="store_true", help="reuse existing semgrep.json / gitleaks.json")
+    parser.add_argument("--skip-scan", action="store_true", help="reuse existing reports/*.json (e.g. CI artifacts)")
+    parser.add_argument("--scanners", default=None,
+                        help="comma-separated subset (default: every installed scanner)")
     args = parser.parse_args(argv)
     reports_dir, api_url = Path(args.reports), args.api_url.rstrip("/")
 
     try:
         if args.skip_scan:
-            reports = {name: reports_dir / f"{name}.json" for name in ("semgrep", "gitleaks")}
-            print(f"[1/3] Scan skipped, using existing reports in {reports_dir}/")
+            reports = {name: reports_dir / f"{name}.json" for name in (*ALL_SCANNERS, "trivy-image")
+                       if (reports_dir / f"{name}.json").exists()}
+            print(f"[1/3] Scan skipped, using existing reports in {reports_dir}/: {', '.join(reports)}")
         else:
-            print(f"[1/3] Scanning {args.target}/ with Semgrep and Gitleaks ...")
-            reports = run_all(Path(args.target), reports_dir)
+            scanners = args.scanners.split(",") if args.scanners else [s for s in ALL_SCANNERS if scanner_available(s)]
+            print(f"[1/3] Scanning {args.target}/ with {', '.join(scanners)} ...")
+            reports = run_all(Path(args.target), reports_dir, scanners=scanners)
 
         print("[2/3] Normalizing findings ...")
         findings = normalize_reports(reports, Path("."))

@@ -1,68 +1,86 @@
-# Midterm pipeline: scan -> normalize -> publish results.
+# Security pipeline:
+#   push / pull request
+#   -> DETECT       Semgrep, Gitleaks, Trivy (dependencies + container image), Checkov
+#   -> NORMALIZE    one finding schema, job summary, artifact
+#   -> TEST         full pytest suite against PostgreSQL + pgvector
+#   -> INVESTIGATE  PostgreSQL storage, RAG, LangGraph investigation, AI analysis,
+#                   remediation proposals, sandbox re-scan + tests (verification report)
 #
-# The scan job never fails because findings exist: test-repo/ is intentionally
-# vulnerable, and blocking merges on findings is a final-phase feature.
-# It fails only if a scanner or the normalizer itself breaks.
-name: Security Scan
+# Human approval and the draft pull request are a separate, manually started
+# workflow (remediation.yml) protected by a GitHub environment. Nothing in this
+# file can write to the repository: every job has read-only permissions.
+#
+# The scan job does not fail because findings exist (test-repo/ is vulnerable on
+# purpose). Set FAIL_ON (e.g. CRITICAL) to turn the investigate job into a merge gate.
+name: Security Pipeline
 
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   SCAN_TARGET: test-repo
-  GITLEAKS_VERSION: "8.28.0"
+  PYTHON_VERSION: "3.12"
+  GITLEAKS_VERSION: "8.30.1"
+  TRIVY_VERSION: "0.76.2"
+  SEMGREP_VERSION: "1.179.0"
+  CHECKOV_VERSION: "3.4.14"
+  # CPU-only PyTorch wheels for sentence-transformers (much smaller than the CUDA build)
+  PIP_EXTRA_INDEX_URL: https://download.pytorch.org/whl/cpu
+  FAIL_ON: ""
 
 jobs:
   scan:
-    name: Semgrep + Gitleaks
+    name: Detect (Semgrep, Gitleaks, Trivy, Checkov)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
-          python-version: "3.12"
+          python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Install Semgrep
-        # pipx keeps Semgrep's dependencies isolated from the project's.
-        run: pipx install semgrep
+      - name: Install scanners (pinned, checksum-verified)
+        run: scripts/ci/install_scanners.sh
 
-      - name: Install Gitleaks
+      - name: Cache Trivy vulnerability database
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ github.run_id }}
+          restore-keys: trivy-db-
+
+      - name: Build the demo container image (scan target only, never pushed)
+        run: docker build --pull -t "ai-sec-demo:${GITHUB_SHA}" "$SCAN_TARGET"
+
+      - name: Run all scanners (JSON reports)
+        # Same module the API and re-validation use, so report formats are identical.
         run: |
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin gitleaks
-          gitleaks version
+          python -m scanners.run_scans \
+            --target "$SCAN_TARGET" --out reports \
+            --trivy-image "ai-sec-demo:${GITHUB_SHA}"
 
-      - name: Run Semgrep (JSON report)
-        run: |
-          mkdir -p reports
-          semgrep scan \
-            --config scanners/semgrep/rules \
-            --json --output reports/semgrep.json \
-            --metrics=off --disable-version-check --quiet \
-            "$SCAN_TARGET"
-
-      - name: Run Gitleaks (JSON report)
-        run: |
-          gitleaks dir "$SCAN_TARGET" \
-            --config scanners/gitleaks/gitleaks.toml \
-            --report-format json --report-path reports/gitleaks.json \
-            --redact --no-banner --exit-code 0
-
-      - name: Normalize findings
+      - name: Normalize findings (one schema for all scanners)
         run: |
           pip install --quiet "pydantic>=2.6,<3"
           python -m normalizer \
-            --semgrep reports/semgrep.json \
-            --gitleaks reports/gitleaks.json \
-            --source-root . \
-            --output reports/normalized-findings.json
+            --semgrep reports/semgrep.json --gitleaks reports/gitleaks.json \
+            --trivy reports/trivy.json --trivy-image reports/trivy-image.json \
+            --checkov reports/checkov.json \
+            --source-root . --output reports/normalized-findings.json
 
       - name: Write job summary
         run: |
@@ -71,12 +89,17 @@ jobs:
           from collections import Counter
           findings = json.load(open("reports/normalized-findings.json"))
           severity = Counter(f["severity"] for f in findings)
+          scanners = Counter(f["scanner"] for f in findings)
           print(f"## Security scan: {len(findings)} finding(s)\n")
           print("| Critical | High | Medium | Low |\n|---|---|---|---|")
           print(f"| {severity['CRITICAL']} | {severity['HIGH']} | {severity['MEDIUM']} | {severity['LOW']} |\n")
-          print("| Scanner | Severity | Type | Location | CWE |\n|---|---|---|---|---|")
+          print("| Scanner | Findings |\n|---|---|")
+          for name, count in sorted(scanners.items()):
+              print(f"| {name} | {count} |")
+          print("\n| Scanner | Severity | Type | Location | CWE / CVE |\n|---|---|---|---|---|")
           for f in findings:
-              print(f"| {f['scanner']} | {f['severity']} | {f['finding_type']} | `{f['file_path']}:{f['line_number']}` | {f['cwe'] or ''} |")
+              where = f"{f['file_path']}:{f['line_number']}" if f["file_path"] else f.get("resource") or ""
+              print(f"| {f['scanner']} | {f['severity']} | {f['finding_type']} | `{where}` | {f.get('cve') or f['cwe'] or ''} |")
           PY
 
       - name: Upload reports
@@ -88,21 +111,22 @@ jobs:
           retention-days: 14
 
       # Optional: push findings straight into a reachable backend.
-      # Runs only if the repository secret SECURITY_API_URL is set
-      # (e.g. https://your-backend.example.com). Without it, download the
-      # "security-reports" artifact and run: python -m scripts.run_pipeline --skip-scan
+      # Runs only if the repository secrets SECURITY_API_URL (and, when the API
+      # uses API_AUTH_TOKEN, SECURITY_API_TOKEN) are set.
       - name: Send findings to backend (optional)
         env:
           SECURITY_API_URL: ${{ secrets.SECURITY_API_URL }}
+          SECURITY_API_TOKEN: ${{ secrets.SECURITY_API_TOKEN }}
         if: ${{ env.SECURITY_API_URL != '' }}
         run: |
           curl -sS --fail-with-body -X POST "${SECURITY_API_URL%/}/findings" \
-            -H "Content-Type: application/json" \
+            -H "Content-Type: application/json" -H "X-API-Key: ${SECURITY_API_TOKEN}" \
             --data @reports/normalized-findings.json
 
   test:
     name: Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -120,21 +144,85 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
-          python-version: "3.12"
+          python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
 
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Install scanners (for the end-to-end test)
-        run: |
-          pipx install semgrep
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin gitleaks
+      - name: Install scanners (for the end-to-end and re-validation tests)
+        run: scripts/ci/install_scanners.sh
 
       - name: Run tests
-        run: python -m pytest -v
+        run: python -m pytest -v -rs
+
+  investigate:
+    name: Investigate & verify (RAG + LangGraph + sandbox re-scan)
+    needs: scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: secuser
+          POSTGRES_PASSWORD: secpass
+          POSTGRES_DB: security_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U secuser -d security_db"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg2://secuser:secpass@localhost:5432/security_db
+      SOURCE_ROOT: ${{ github.workspace }}
+      EMBEDDING_PROVIDER: auto
+      # Optional repository secrets/variables. Without them every AI step uses its
+      # labelled deterministic fallback, so the job still runs end to end.
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      LLM_MODEL: ${{ vars.LLM_MODEL }}
+      LLM_BASE_URL: ${{ vars.LLM_BASE_URL || 'https://api.openai.com/v1' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install scanners (re-validation re-runs them on patched copies)
+        run: scripts/ci/install_scanners.sh
+
+      - name: Download scan reports
+        uses: actions/download-artifact@v7
+        with:
+          name: security-reports
+          path: reports
+
+      - name: Store, retrieve, investigate, propose and verify
+        run: |
+          args=(--findings reports/normalized-findings.json --out reports --limit 40)
+          if [ -n "$FAIL_ON" ]; then args+=(--fail-on "$FAIL_ON"); fi
+          python -m scripts.ci_pipeline "${args[@]}"
+
+      - name: Upload AI security report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ai-security-report
+          path: reports/ai-security-report.*
+          if-no-files-found: warn
+          retention-days: 14

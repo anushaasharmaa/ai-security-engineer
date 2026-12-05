@@ -6,3 +6,7 @@ venv/
 .venv/
 reports/*
 !reports/.gitkeep
+workspace/
+.coverage
+*.junit.xml
+.claude/settings.local.json
