@@ -11,8 +11,12 @@ from normalizer.base import _PARSERS
 
 FIXTURES = Path(__file__).parent / "fixtures"
 REPO_ROOT = Path(__file__).resolve().parent.parent
-REQUIRED_FIELDS = {"id", "scanner", "finding_type", "severity", "title", "description",
-                   "file_path", "line_number", "evidence", "rule_id", "cwe", "status", "timestamp"}
+MIDTERM_FIELDS = {"id", "scanner", "finding_type", "severity", "title", "description",
+                  "file_path", "line_number", "evidence", "rule_id", "cwe", "status", "timestamp"}
+# Final phase: optional fields added for Trivy/Checkov (additive, midterm reports stay valid)
+FINAL_FIELDS = {"category", "owasp", "cve", "package_name", "installed_version", "fixed_version", "resource",
+                "references"}
+REQUIRED_FIELDS = MIDTERM_FIELDS | FINAL_FIELDS
 
 
 def _all_findings():
@@ -31,6 +35,23 @@ def test_both_scanners_produce_the_same_schema():
         assert finding.timestamp.tzinfo is not None
 
 
+def test_all_four_scanners_share_one_schema(all_findings):
+    assert {f.scanner for f in all_findings} == {"Semgrep", "Gitleaks", "Trivy", "Checkov"}
+    assert len(all_findings) == 29
+    for finding in all_findings:
+        assert set(finding.model_dump()) == REQUIRED_FIELDS
+        assert finding.category in {"sast", "secret", "dependency", "iac"}
+        assert finding.owasp and finding.owasp[:3] in {"A02", "A03", "A05", "A06", "A07", "A08"}
+    assert len({f.id for f in all_findings}) == 29
+
+
+def test_midterm_payloads_without_new_fields_are_still_valid():
+    legacy = {"id": "abc", "scanner": "Semgrep", "finding_type": "SQL Injection", "severity": "high",
+              "title": "t"}
+    finding = NormalizedFinding.model_validate(legacy)
+    assert finding.category is None and finding.references == []
+
+
 def test_ids_are_unique_and_deterministic():
     first, second = _all_findings(), _all_findings()
     assert len({f.id for f in first}) == len(first)
@@ -38,8 +59,10 @@ def test_ids_are_unique_and_deterministic():
 
 
 def test_unknown_scanner_is_a_clear_error():
+    # (The midterm used "trivy" here; it is a registered scanner now.)
     with pytest.raises(NormalizationError, match="No parser registered"):
-        normalize("trivy", {})
+        normalize("nessus", {})
+    assert {"semgrep", "gitleaks", "trivy", "checkov"} <= set(available_scanners())
 
 
 def test_registry_is_extensible():

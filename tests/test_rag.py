@@ -100,10 +100,11 @@ def test_every_real_finding_retrieves_its_own_cwe_document(kb, normalized_findin
 
 
 def test_vector_search_alone_finds_the_right_document(kb, normalized_findings):
-    """Remove the CWE so only pgvector similarity can find the document."""
+    """Remove the CWE (and the OWASP category added in the final phase) so only
+    pgvector similarity can find the document."""
     db, _ = kb
     for finding in normalized_findings:
-        stripped = finding.model_copy(update={"cwe": None})
+        stripped = finding.model_copy(update={"cwe": None, "owasp": None})
         assert "CWE-" not in build_query(stripped)
         results = retrieve_for_finding(db, stripped)
         assert results, f"nothing retrieved for {finding.finding_type}"

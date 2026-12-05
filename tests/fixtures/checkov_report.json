@@ -1,0 +1,1064 @@
+[
+ {
+  "check_type": "terraform",
+  "results": {
+   "failed_checks": [
+    {
+     "check_id": "CKV_AWS_24",
+     "bc_check_id": null,
+     "check_name": "Ensure no security groups allow ingress from 0.0.0.0:0 to port 22",
+     "check_result": {
+      "result": "FAILED",
+      "evaluated_keys": [
+       "ingress/[0]/from_port",
+       "ingress/[0]/to_port",
+       "ingress/[0]/cidr_blocks",
+       "ingress/[0]/ipv6_cidr_blocks"
+      ]
+     },
+     "code_block": [
+      [
+       4,
+       "resource \"aws_security_group\" \"web\" {\n"
+      ],
+      [
+       5,
+       "  name        = \"demo-web\"\n"
+      ],
+      [
+       6,
+       "  description = \"Demo web server security group\"\n"
+      ],
+      [
+       7,
+       "\n"
+      ],
+      [
+       8,
+       "  ingress {\n"
+      ],
+      [
+       9,
+       "    description = \"SSH from anywhere\"\n"
+      ],
+      [
+       10,
+       "    from_port   = 22\n"
+      ],
+      [
+       11,
+       "    to_port     = 22\n"
+      ],
+      [
+       12,
+       "    protocol    = \"tcp\"\n"
+      ],
+      [
+       13,
+       "    cidr_blocks = [\"0.0.0.0/0\"]\n"
+      ],
+      [
+       14,
+       "  }\n"
+      ],
+      [
+       15,
+       "}\n"
+      ]
+     ],
+     "file_path": "/infra/main.tf",
+     "file_abs_path": "/ci/workspace/test-repo/infra/main.tf",
+     "repo_file_path": "/test-repo/infra/main.tf",
+     "file_line_range": [
+      4,
+      15
+     ],
+     "resource": "aws_security_group.web",
+     "evaluations": null,
+     "check_class": "checkov.terraform.checks.resource.aws.SecurityGroupUnrestrictedIngress22",
+     "fixed_definition": null,
+     "entity_tags": null,
+     "caller_file_path": null,
+     "caller_file_line_range": null,
+     "resource_address": null,
+     "severity": null,
+     "bc_category": null,
+     "benchmarks": {},
+     "description": null,
+     "short_description": null,
+     "vulnerability_details": null,
+     "connected_node": null,
+     "guideline": null,
+     "details": [],
+     "check_len": null,
+     "definition_context_file_path": "/ci/workspace/test-repo/infra/main.tf"
+    },
+    {
+     "check_id": "CKV_AWS_161",
+     "bc_check_id": null,
+     "check_name": "Ensure RDS database has IAM authentication enabled",
+     "check_result": {
+      "result": "FAILED",
+      "evaluated_keys": [
+       "iam_database_authentication_enabled"
+      ]
+     },
+     "code_block": [
+      [
+       17,
+       "resource \"aws_db_instance\" \"app\" {\n"
+      ],
+      [
+       18,
+       "  identifier          = \"demo-app-db\"\n"
+      ],
+      [
+       19,
+       "  engine              = \"postgres\"\n"
+      ],
+      [
+       20,
+       "  instance_class      = \"db.t3.micro\"\n"
+      ],
+      [
+       21,
+       "  allocated_storage   = 20\n"
+      ],
+      [
+       22,
+       "  username            = \"app\"\n"
+      ],
+      [
+       23,
+       "  manage_master_user_password = true\n"
+      ],
+      [
+       24,
+       "  publicly_accessible = true\n"
+      ],
+      [
+       25,
+       "  storage_encrypted   = false\n"
+      ],
+      [
+       26,
+       "  skip_final_snapshot = true\n"
+      ],
+      [
+       27,
+       "}\n"
+      ]
+     ],
+     "file_path": "/infra/main.tf",
+     "file_abs_path": "/ci/workspace/test-repo/infra/main.tf",
+     "repo_file_path": "/test-repo/infra/main.tf",
+     "file_line_range": [
+      17,
+      27
+     ],
+     "resource": "aws_db_instance.app",
+     "evaluations": null,
+     "check_class": "checkov.terraform.checks.resource.aws.RDSIAMAuthentication",
+     "fixed_definition": null,
+     "entity_tags": null,
+     "caller_file_path": null,
+     "caller_file_line_range": null,
+     "resource_address": null,
+     "severity": null,
+     "bc_category": null,
+     "benchmarks": {},
+     "description": null,
+     "short_description": null,
+     "vulnerability_details": null,
+     "connected_node": null,
+     "guideline": null,
+     "details": [],
+     "check_len": null,
+     "definition_context_file_path": "/ci/workspace/test-repo/infra/main.tf"
+    },
+    {
+     "check_id": "CKV_AWS_293",
+     "bc_check_id": null,
+     "check_name": "Ensure that AWS database instances have deletion protection enabled",
+     "check_result": {
+      "result": "FAILED",
+      "evaluated_keys": [
+       "deletion_protection"
+      ]
+     },
+     "code_block": [
+      [
+       17,
+       "resource \"aws_db_instance\" \"app\" {\n"
+      ],
+      [
+       18,
+       "  identifier          = \"demo-app-db\"\n"
+      ],
+      [
+       19,
+       "  engine              = \"postgres\"\n"
+      ],
+      [
+       20,
+       "  instance_class      = \"db.t3.micro\"\n"
+      ],
+      [
+       21,
+       "  allocated_storage   = 20\n"
+      ],
+      [
+       22,
+       "  username            = \"app\"\n"
+      ],
+      [
+       23,
+       "  manage_master_user_password = true\n"
+      ],
+      [
+       24,
+       "  publicly_accessible = true\n"
+      ],
+      [
+       25,
+       "  storage_encrypted   = false\n"
+      ],
+      [
+       26,
+       "  skip_final_snapshot = true\n"
+      ],
+      [
+       27,
+       "}\n"
+      ]
+     ],
+     "file_path": "/infra/main.tf",
+     "file_abs_path": "/ci/workspace/test-repo/infra/main.tf",
+     "repo_file_path": "/test-repo/infra/main.tf",
+     "file_line_range": [
+      17,
+      27
+     ],
+     "resource": "aws_db_instance.app",
+     "evaluations": null,
+     "check_class": "checkov.terraform.checks.resource.aws.RDSInstanceDeletionProtection",
+     "fixed_definition": null,
+     "entity_tags": null,
+     "caller_file_path": null,
+     "caller_file_line_range": null,
+     "resource_address": null,
+     "severity": null,
+     "bc_category": null,
+     "benchmarks": {},
+     "description": null,
+     "short_description": null,
+     "vulnerability_details": null,
+     "connected_node": null,
+     "guideline": null,
+     "details": [],
+     "check_len": null,
+     "definition_context_file_path": "/ci/workspace/test-repo/infra/main.tf"
+    },
+    {
+     "check_id": "CKV_AWS_353",
+     "bc_check_id": null,
+     "check_name": "Ensure that RDS instances have performance insights enabled",
+     "check_result": {
+      "result": "FAILED",
+      "evaluated_keys": [
+       "performance_insights_enabled"
+      ]
+     },
+     "code_block": [
+      [
+       17,
+       "resource \"aws_db_instance\" \"app\" {\n"
+      ],
+      [
+       18,
+       "  identifier          = \"demo-app-db\"\n"
+      ],
+      [
+       19,
+       "  engine              = \"postgres\"\n"
+      ],
+      [
+       20,
+       "  instance_class      = \"db.t3.micro\"\n"
+      ],
+      [
+       21,
+       "  allocated_storage   = 20\n"
+      ],
+      [
+       22,
+       "  username            = \"app\"\n"
+      ],
+      [
+       23,
+       "  manage_master_user_password = true\n"
+      ],
+      [
+       24,
+       "  publicly_accessible = true\n"
+      ],
+      [
+       25,
+       "  storage_encrypted   = false\n"
+      ],
+      [
+       26,
+       "  skip_final_snapshot = true\n"
+      ],
+      [
+       27,
+       "}\n"
+      ]
+     ],
+     "file_path": "/infra/main.tf",
+     "file_abs_path": "/ci/workspace/test-repo/infra/main.tf",
+     "repo_file_path": "/test-repo/infra/main.tf",
+     "file_line_range": [
+      17,
+      27
+     ],
+     "resource": "aws_db_instance.app",
+     "evaluations": null,
+     "check_class": "checkov.terraform.checks.resource.aws.RDSInstancePerformanceInsights",
+     "fixed_definition": null,
+     "entity_tags": null,
+     "caller_file_path": null,
+     "caller_file_line_range": null,
+     "resource_address": null,
+     "severity": null,
+     "bc_category": null,
+     "benchmarks": {},
+     "description": null,
+     "short_description": null,
+     "vulnerability_details": null,
+     "connected_node": null,
+     "guideline": null,
+     "details": [],
+     "check_len": null,
+     "definition_context_file_path": "/ci/workspace/test-repo/infra/main.tf"
+    },
+    {
+     "check_id": "CKV_AWS_157",
+     "bc_check_id": null,
+     "check_name": "Ensure that RDS instances have Multi-AZ enabled",
+     "check_result": {
+      "result": "FAILED",
+      "evaluated_keys": [
+       "multi_az"
+      ]
+     },
+     "code_block": [
+      [
+       17,
+       "resource \"aws_db_instance\" \"app\" {\n"
+      ],
+      [
+       18,
+       "  identifier          = \"demo-app-db\"\n"
+      ],
+      [
+       19,
+       "  engine              = \"postgres\"\n"
+      ],
+      [
+       20,
+       "  instance_class      = \"db.t3.micro\"\n"
+      ],
+      [
+       21,
+       "  allocated_storage   = 20\n"
+      ],
+      [
+       22,
+       "  username            = \"app\"\n"
+      ],
+      [
+       23,
+       "  manage_master_user_password = true\n"
+      ],
+      [
+       24,
+       "  publicly_accessible = true\n"
+      ],
+      [
+       25,
+       "  storage_encrypted   = false\n"
+      ],
+      [
+       26,
+       "  skip_final_snapshot = true\n"
+      ],
+      [
+       27,
+       "}\n"
+      ]
+     ],
+     "file_path": "/infra/main.tf",
+     "file_abs_path": "/ci/workspace/test-repo/infra/main.tf",
+     "repo_file_path": "/test-repo/infra/main.tf",
+     "file_line_range": [
+      17,
+      27
+     ],
+     "resource": "aws_db_instance.app",
+     "evaluations": null,
+     "check_class": "checkov.terraform.checks.resource.aws.RDSMultiAZEnabled",
+     "fixed_definition": null,
+     "entity_tags": null,
+     "caller_file_path": null,
+     "caller_file_line_range": null,
+     "resource_address": null,
+     "severity": null,
+     "bc_category": null,
+     "benchmarks": {},
+     "description": null,
+     "short_description": null,
+     "vulnerability_details": null,
+     "connected_node": null,
+     "guideline": null,
+     "details": [],
+     "check_len": null,
+     "definition_context_file_path": "/ci/workspace/test-repo/infra/main.tf"
+    },
+    {
+     "check_id": "CKV_AWS_129",
+     "bc_check_id": null,
+     "check_name": "Ensure that respective logs of Amazon Relational Database Service (Amazon RDS) are enabled",
+     "check_result": {
+      "result": "FAILED",
+      "evaluated_keys": [
+       "enabled_cloudwatch_logs_exports/[0]"
+      ]
+     },
+     "code_block": [
+      [
+       17,
+       "resource \"aws_db_instance\" \"app\" {\n"
+      ],
+      [
+       18,
+       "  identifier          = \"demo-app-db\"\n"
+      ],
+      [
+       19,
+       "  engine              = \"postgres\"\n"
+      ],
+      [
+       20,
+       "  instance_class      = \"db.t3.micro\"\n"
+      ],
+      [
+       21,
+       "  allocated_storage   = 20\n"
+      ],
+      [
+       22,
+       "  username            = \"app\"\n"
+      ],
+      [
+       23,
+       "  manage_master_user_password = true\n"
+      ],
+      [
+       24,
+       "  publicly_accessible = true\n"
+      ],
+      [
+       25,
+       "  storage_encrypted   = false\n"
+      ],
+      [
+       26,
+       "  skip_final_snapshot = true\n"
+      ],
+      [
+       27,
+       "}\n"
+      ]
+     ],
+     "file_path": "/infra/main.tf",
+     "file_abs_path": "/ci/workspace/test-repo/infra/main.tf",
+     "repo_file_path": "/test-repo/infra/main.tf",
+     "file_line_range": [
+      17,
+      27
+     ],
+     "resource": "aws_db_instance.app",
+     "evaluations": null,
+     "check_class": "checkov.terraform.checks.resource.aws.DBInstanceLogging",
+     "fixed_definition": null,
+     "entity_tags": null,
+     "caller_file_path": null,
+     "caller_file_line_range": null,
+     "resource_address": null,
+     "severity": null,
+     "bc_category": null,
+     "benchmarks": {},
+     "description": null,
+     "short_description": null,
+     "vulnerability_details": null,
+     "connected_node": null,
+     "guideline": null,
+     "details": [],
+     "check_len": null,
+     "definition_context_file_path": "/ci/workspace/test-repo/infra/main.tf"
+    },
+    {
+     "check_id": "CKV_AWS_226",
+     "bc_check_id": null,
+     "check_name": "Ensure DB instance gets all minor upgrades automatically",
+     "check_result": {
+      "result": "FAILED",
+      "evaluated_keys": [
+       "auto_minor_version_upgrade"
+      ]
+     },
+     "code_block": [
+      [
+       17,
+       "resource \"aws_db_instance\" \"app\" {\n"
+      ],
+      [
+       18,
+       "  identifier          = \"demo-app-db\"\n"
+      ],
+      [
+       19,
+       "  engine              = \"postgres\"\n"
+      ],
+      [
+       20,
+       "  instance_class      = \"db.t3.micro\"\n"
+      ],
+      [
+       21,
+       "  allocated_storage   = 20\n"
+      ],
+      [
+       22,
+       "  username            = \"app\"\n"
+      ],
+      [
+       23,
+       "  manage_master_user_password = true\n"
+      ],
+      [
+       24,
+       "  publicly_accessible = true\n"
+      ],
+      [
+       25,
+       "  storage_encrypted   = false\n"
+      ],
+      [
+       26,
+       "  skip_final_snapshot = true\n"
+      ],
+      [
+       27,
+       "}\n"
+      ]
+     ],
+     "file_path": "/infra/main.tf",
+     "file_abs_path": "/ci/workspace/test-repo/infra/main.tf",
+     "repo_file_path": "/test-repo/infra/main.tf",
+     "file_line_range": [
+      17,
+      27
+     ],
+     "resource": "aws_db_instance.app",
+     "evaluations": null,
+     "check_class": "checkov.terraform.checks.resource.aws.DBInstanceMinorUpgrade",
+     "fixed_definition": null,
+     "entity_tags": null,
+     "caller_file_path": null,
+     "caller_file_line_range": null,
+     "resource_address": null,
+     "severity": null,
+     "bc_category": null,
+     "benchmarks": {},
+     "description": null,
+     "short_description": null,
+     "vulnerability_details": null,
+     "connected_node": null,
+     "guideline": null,
+     "details": [],
+     "check_len": null,
+     "definition_context_file_path": "/ci/workspace/test-repo/infra/main.tf"
+    },
+    {
+     "check_id": "CKV_AWS_17",
+     "bc_check_id": null,
+     "check_name": "Ensure all data stored in RDS is not publicly accessible",
+     "check_result": {
+      "result": "FAILED",
+      "evaluated_keys": [
+       "publicly_accessible"
+      ]
+     },
+     "code_block": [
+      [
+       17,
+       "resource \"aws_db_instance\" \"app\" {\n"
+      ],
+      [
+       18,
+       "  identifier          = \"demo-app-db\"\n"
+      ],
+      [
+       19,
+       "  engine              = \"postgres\"\n"
+      ],
+      [
+       20,
+       "  instance_class      = \"db.t3.micro\"\n"
+      ],
+      [
+       21,
+       "  allocated_storage   = 20\n"
+      ],
+      [
+       22,
+       "  username            = \"app\"\n"
+      ],
+      [
+       23,
+       "  manage_master_user_password = true\n"
+      ],
+      [
+       24,
+       "  publicly_accessible = true\n"
+      ],
+      [
+       25,
+       "  storage_encrypted   = false\n"
+      ],
+      [
+       26,
+       "  skip_final_snapshot = true\n"
+      ],
+      [
+       27,
+       "}\n"
+      ]
+     ],
+     "file_path": "/infra/main.tf",
+     "file_abs_path": "/ci/workspace/test-repo/infra/main.tf",
+     "repo_file_path": "/test-repo/infra/main.tf",
+     "file_line_range": [
+      17,
+      27
+     ],
+     "resource": "aws_db_instance.app",
+     "evaluations": null,
+     "check_class": "checkov.terraform.checks.resource.aws.RDSPubliclyAccessible",
+     "fixed_definition": null,
+     "entity_tags": null,
+     "caller_file_path": null,
+     "caller_file_line_range": null,
+     "resource_address": null,
+     "severity": null,
+     "bc_category": null,
+     "benchmarks": {},
+     "description": null,
+     "short_description": null,
+     "vulnerability_details": null,
+     "connected_node": null,
+     "guideline": null,
+     "details": [],
+     "check_len": null,
+     "definition_context_file_path": "/ci/workspace/test-repo/infra/main.tf"
+    },
+    {
+     "check_id": "CKV_AWS_118",
+     "bc_check_id": null,
+     "check_name": "Ensure that enhanced monitoring is enabled for Amazon RDS instances",
+     "check_result": {
+      "result": "FAILED",
+      "evaluated_keys": [
+       "monitoring_interval"
+      ]
+     },
+     "code_block": [
+      [
+       17,
+       "resource \"aws_db_instance\" \"app\" {\n"
+      ],
+      [
+       18,
+       "  identifier          = \"demo-app-db\"\n"
+      ],
+      [
+       19,
+       "  engine              = \"postgres\"\n"
+      ],
+      [
+       20,
+       "  instance_class      = \"db.t3.micro\"\n"
+      ],
+      [
+       21,
+       "  allocated_storage   = 20\n"
+      ],
+      [
+       22,
+       "  username            = \"app\"\n"
+      ],
+      [
+       23,
+       "  manage_master_user_password = true\n"
+      ],
+      [
+       24,
+       "  publicly_accessible = true\n"
+      ],
+      [
+       25,
+       "  storage_encrypted   = false\n"
+      ],
+      [
+       26,
+       "  skip_final_snapshot = true\n"
+      ],
+      [
+       27,
+       "}\n"
+      ]
+     ],
+     "file_path": "/infra/main.tf",
+     "file_abs_path": "/ci/workspace/test-repo/infra/main.tf",
+     "repo_file_path": "/test-repo/infra/main.tf",
+     "file_line_range": [
+      17,
+      27
+     ],
+     "resource": "aws_db_instance.app",
+     "evaluations": null,
+     "check_class": "checkov.terraform.checks.resource.aws.RDSEnhancedMonitorEnabled",
+     "fixed_definition": null,
+     "entity_tags": null,
+     "caller_file_path": null,
+     "caller_file_line_range": null,
+     "resource_address": null,
+     "severity": null,
+     "bc_category": null,
+     "benchmarks": {},
+     "description": null,
+     "short_description": null,
+     "vulnerability_details": null,
+     "connected_node": null,
+     "guideline": null,
+     "details": [],
+     "check_len": null,
+     "definition_context_file_path": "/ci/workspace/test-repo/infra/main.tf"
+    },
+    {
+     "check_id": "CKV_AWS_16",
+     "bc_check_id": null,
+     "check_name": "Ensure all data stored in the RDS is securely encrypted at rest",
+     "check_result": {
+      "result": "FAILED",
+      "evaluated_keys": [
+       "storage_encrypted"
+      ]
+     },
+     "code_block": [
+      [
+       17,
+       "resource \"aws_db_instance\" \"app\" {\n"
+      ],
+      [
+       18,
+       "  identifier          = \"demo-app-db\"\n"
+      ],
+      [
+       19,
+       "  engine              = \"postgres\"\n"
+      ],
+      [
+       20,
+       "  instance_class      = \"db.t3.micro\"\n"
+      ],
+      [
+       21,
+       "  allocated_storage   = 20\n"
+      ],
+      [
+       22,
+       "  username            = \"app\"\n"
+      ],
+      [
+       23,
+       "  manage_master_user_password = true\n"
+      ],
+      [
+       24,
+       "  publicly_accessible = true\n"
+      ],
+      [
+       25,
+       "  storage_encrypted   = false\n"
+      ],
+      [
+       26,
+       "  skip_final_snapshot = true\n"
+      ],
+      [
+       27,
+       "}\n"
+      ]
+     ],
+     "file_path": "/infra/main.tf",
+     "file_abs_path": "/ci/workspace/test-repo/infra/main.tf",
+     "repo_file_path": "/test-repo/infra/main.tf",
+     "file_line_range": [
+      17,
+      27
+     ],
+     "resource": "aws_db_instance.app",
+     "evaluations": null,
+     "check_class": "checkov.terraform.checks.resource.aws.RDSEncryption",
+     "fixed_definition": null,
+     "entity_tags": null,
+     "caller_file_path": null,
+     "caller_file_line_range": null,
+     "resource_address": null,
+     "severity": null,
+     "bc_category": null,
+     "benchmarks": {},
+     "description": null,
+     "short_description": null,
+     "vulnerability_details": null,
+     "connected_node": null,
+     "guideline": null,
+     "details": [],
+     "check_len": null,
+     "definition_context_file_path": "/ci/workspace/test-repo/infra/main.tf"
+    }
+   ]
+  },
+  "summary": {
+   "passed": 9,
+   "failed": 10,
+   "skipped": 0,
+   "parsing_errors": 0,
+   "resource_count": 2,
+   "checkov_version": "3.4.14"
+  }
+ },
+ {
+  "check_type": "dockerfile",
+  "results": {
+   "failed_checks": [
+    {
+     "check_id": "CKV_DOCKER_4",
+     "bc_check_id": null,
+     "check_name": "Ensure that COPY is used instead of ADD in Dockerfiles",
+     "check_result": {
+      "result": "FAILED",
+      "results_configuration": [
+       {
+        "instruction": "ADD",
+        "startline": 5,
+        "endline": 5,
+        "content": "ADD . /app\n",
+        "value": ". /app"
+       }
+      ]
+     },
+     "code_block": [
+      [
+       6,
+       "ADD . /app\n"
+      ]
+     ],
+     "file_path": "/Dockerfile",
+     "file_abs_path": "/ci/workspace/test-repo/Dockerfile",
+     "repo_file_path": "/test-repo/Dockerfile",
+     "file_line_range": [
+      6,
+      6
+     ],
+     "resource": "/Dockerfile.ADD",
+     "evaluations": null,
+     "check_class": "checkov.dockerfile.checks.AddExists",
+     "fixed_definition": null,
+     "entity_tags": null,
+     "caller_file_path": null,
+     "caller_file_line_range": null,
+     "resource_address": null,
+     "severity": null,
+     "bc_category": null,
+     "benchmarks": null,
+     "description": null,
+     "short_description": null,
+     "vulnerability_details": null,
+     "connected_node": null,
+     "guideline": null,
+     "details": [],
+     "check_len": null,
+     "definition_context_file_path": null
+    },
+    {
+     "check_id": "CKV_DOCKER_2",
+     "bc_check_id": null,
+     "check_name": "Ensure that HEALTHCHECK instructions have been added to container images",
+     "check_result": {
+      "result": "FAILED",
+      "results_configuration": null
+     },
+     "code_block": [
+      [
+       1,
+       "# INTENTIONALLY INSECURE DEMO DOCKERFILE - DO NOT USE.\n"
+      ],
+      [
+       2,
+       "# Planted misconfigurations for Checkov: no non-root USER, no HEALTHCHECK,\n"
+      ],
+      [
+       3,
+       "# ADD instead of COPY.\n"
+      ],
+      [
+       4,
+       "FROM python:3.12-slim\n"
+      ],
+      [
+       5,
+       "WORKDIR /app\n"
+      ],
+      [
+       6,
+       "ADD . /app\n"
+      ],
+      [
+       7,
+       "RUN pip install --no-cache-dir -r requirements.txt\n"
+      ],
+      [
+       8,
+       "EXPOSE 5000\n"
+      ],
+      [
+       9,
+       "CMD [\"python\", \"app.py\"]"
+      ]
+     ],
+     "file_path": "/Dockerfile",
+     "file_abs_path": "/ci/workspace/test-repo/Dockerfile",
+     "repo_file_path": "/test-repo/Dockerfile",
+     "file_line_range": [
+      1,
+      9
+     ],
+     "resource": "/Dockerfile.",
+     "evaluations": null,
+     "check_class": "checkov.dockerfile.checks.HealthcheckExists",
+     "fixed_definition": null,
+     "entity_tags": null,
+     "caller_file_path": null,
+     "caller_file_line_range": null,
+     "resource_address": null,
+     "severity": null,
+     "bc_category": null,
+     "benchmarks": null,
+     "description": null,
+     "short_description": null,
+     "vulnerability_details": null,
+     "connected_node": null,
+     "guideline": null,
+     "details": [],
+     "check_len": null,
+     "definition_context_file_path": null
+    },
+    {
+     "check_id": "CKV_DOCKER_3",
+     "bc_check_id": null,
+     "check_name": "Ensure that a user for the container has been created",
+     "check_result": {
+      "result": "FAILED",
+      "results_configuration": null
+     },
+     "code_block": [
+      [
+       1,
+       "# INTENTIONALLY INSECURE DEMO DOCKERFILE - DO NOT USE.\n"
+      ],
+      [
+       2,
+       "# Planted misconfigurations for Checkov: no non-root USER, no HEALTHCHECK,\n"
+      ],
+      [
+       3,
+       "# ADD instead of COPY.\n"
+      ],
+      [
+       4,
+       "FROM python:3.12-slim\n"
+      ],
+      [
+       5,
+       "WORKDIR /app\n"
+      ],
+      [
+       6,
+       "ADD . /app\n"
+      ],
+      [
+       7,
+       "RUN pip install --no-cache-dir -r requirements.txt\n"
+      ],
+      [
+       8,
+       "EXPOSE 5000\n"
+      ],
+      [
+       9,
+       "CMD [\"python\", \"app.py\"]"
+      ]
+     ],
+     "file_path": "/Dockerfile",
+     "file_abs_path": "/ci/workspace/test-repo/Dockerfile",
+     "repo_file_path": "/test-repo/Dockerfile",
+     "file_line_range": [
+      1,
+      9
+     ],
+     "resource": "/Dockerfile.",
+     "evaluations": null,
+     "check_class": "checkov.dockerfile.checks.UserExists",
+     "fixed_definition": null,
+     "entity_tags": null,
+     "caller_file_path": null,
+     "caller_file_line_range": null,
+     "resource_address": null,
+     "severity": null,
+     "bc_category": null,
+     "benchmarks": null,
+     "description": null,
+     "short_description": null,
+     "vulnerability_details": null,
+     "connected_node": null,
+     "guideline": null,
+     "details": [],
+     "check_len": null,
+     "definition_context_file_path": null
+    }
+   ]
+  },
+  "summary": {
+   "passed": 6,
+   "failed": 3,
+   "skipped": 0,
+   "parsing_errors": 0,
+   "resource_count": 1,
+   "checkov_version": "3.4.14"
+  }
+ }
+]

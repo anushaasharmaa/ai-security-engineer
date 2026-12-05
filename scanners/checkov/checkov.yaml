@@ -1,0 +1,11 @@
+# Checkov configuration used by scanners/run_scans.py, CI and re-validation.
+# Only IaC frameworks: secrets are Gitleaks' job and dependencies are Trivy's,
+# so each issue is reported by exactly one scanner.
+framework:
+  - terraform
+  - dockerfile
+  - kubernetes
+  - cloudformation
+  - helm
+  - arm
+  - bicep

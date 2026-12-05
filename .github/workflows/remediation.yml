@@ -1,0 +1,105 @@
+# Human-approved remediation -> draft pull request.
+#
+# Started manually (Actions -> "Remediation (human-approved)" -> Run workflow) for
+# ONE finding. The job runs in the `remediation-approval` environment: configure it
+# under Settings -> Environments with "Required reviewers", and GitHub pauses the
+# job until a reviewer approves it. Then it scans, investigates (LangGraph),
+# records the approval, re-validates the patch in a sandbox and opens a DRAFT pull
+# request from an `ai-remediation/...` branch. It never merges, and it never
+# pushes to the branch it was started from.
+#
+# Also enable: Settings -> Actions -> General -> "Allow GitHub Actions to create
+# and approve pull requests" (otherwise GitHub refuses the PR creation call).
+name: Remediation (human-approved)
+
+on:
+  workflow_dispatch:
+    inputs:
+      rule:
+        description: "Rule id or suffix (e.g. python-sql-injection, CKV_DOCKER_3, CVE-2023-30861)"
+        required: true
+        type: string
+      file:
+        description: "File of the finding (e.g. test-repo/app.py)"
+        required: false
+        type: string
+      line:
+        description: "Line of the finding (when the rule matches several places)"
+        required: false
+        type: string
+      strategy:
+        description: "Patch generation"
+        required: false
+        default: llm-first
+        type: choice
+        options: [llm-first, rules-only]
+
+permissions:
+  contents: read
+
+jobs:
+  remediate:
+    name: Investigate, verify and open a draft PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: remediation-approval
+    permissions:
+      contents: write        # create the ai-remediation/* branch and its single commit
+      pull-requests: write   # open the draft pull request
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: secuser
+          POSTGRES_PASSWORD: secpass
+          POSTGRES_DB: security_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U secuser -d security_db"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      PYTHON_VERSION: "3.12"
+      GITLEAKS_VERSION: "8.30.1"
+      TRIVY_VERSION: "0.76.2"
+      SEMGREP_VERSION: "1.179.0"
+      CHECKOV_VERSION: "3.4.14"
+      PIP_EXTRA_INDEX_URL: https://download.pytorch.org/whl/cpu
+      DATABASE_URL: postgresql+psycopg2://secuser:secpass@localhost:5432/security_db
+      SOURCE_ROOT: ${{ github.workspace }}
+      SCAN_TARGET: test-repo
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_BASE_BRANCH: ${{ github.ref_name }}
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      LLM_MODEL: ${{ vars.LLM_MODEL }}
+      LLM_BASE_URL: ${{ vars.LLM_BASE_URL || 'https://api.openai.com/v1' }}
+      # Inputs travel as environment variables, never interpolated into the script.
+      INPUT_RULE: ${{ inputs.rule }}
+      INPUT_FILE: ${{ inputs.file }}
+      INPUT_LINE: ${{ inputs.line }}
+      INPUT_STRATEGY: ${{ inputs.strategy }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install scanners
+        run: scripts/ci/install_scanners.sh
+
+      - name: Remediate (approver = the person who started the run)
+        run: |
+          args=(--rule "$INPUT_RULE" --reviewer "$GITHUB_ACTOR" --strategy "$INPUT_STRATEGY" --create-pr)
+          if [ -n "$INPUT_FILE" ]; then args+=(--file "$INPUT_FILE"); fi
+          if [ -n "$INPUT_LINE" ]; then args+=(--line "$INPUT_LINE"); fi
+          python -m scripts.remediate "${args[@]}" | tee remediation.log
+          { echo '## Remediation'; echo '```'; tail -n 80 remediation.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
