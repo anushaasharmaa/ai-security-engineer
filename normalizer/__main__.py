@@ -2,6 +2,7 @@
 Normalize raw scanner reports into one JSON file.
 
     python -m normalizer --semgrep reports/semgrep.json --gitleaks reports/gitleaks.json \
+        --trivy reports/trivy.json --checkov reports/checkov.json \
         --source-root . --output reports/normalized-findings.json
 """
 from __future__ import annotations
@@ -23,7 +24,8 @@ def normalize_reports(reports: dict[str, Path], source_root: Path) -> list[Norma
             raise NormalizationError(f"{scanner} report not found: {path}") from None
         except json.JSONDecodeError as exc:
             raise NormalizationError(f"{scanner} report {path} is not valid JSON: {exc}") from None
-        findings.extend(normalize(scanner, raw, source_root))
+        # "trivy-image" (container scan) is parsed by the trivy parser.
+        findings.extend(normalize(scanner.split("-", 1)[0], raw, source_root))
     return findings
 
 
@@ -31,12 +33,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Normalize scanner reports.")
     for scanner in available_scanners():
         parser.add_argument(f"--{scanner}", type=Path, help=f"path to the raw {scanner} JSON report")
+    parser.add_argument("--trivy-image", type=Path, help="path to a raw Trivy container-image JSON report")
     parser.add_argument("--source-root", type=Path, default=Path("."),
                         help="directory the scanners were run from (used to read evidence lines)")
     parser.add_argument("--output", type=Path, default=Path("reports/normalized-findings.json"))
     args = parser.parse_args(argv)
 
     reports = {s: getattr(args, s) for s in available_scanners() if getattr(args, s)}
+    if args.trivy_image:
+        reports["trivy-image"] = args.trivy_image
     if not reports:
         parser.error("provide at least one report, e.g. --semgrep reports/semgrep.json")
 

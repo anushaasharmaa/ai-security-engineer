@@ -77,4 +77,7 @@ class GitleaksParser(ScannerParser):
             evidence=evidence,
             rule_id=rule_id,
             cwe=_HARDCODED_CREDENTIALS_CWE,
+            category="secret",
+            owasp="A07:2021 - Identification and Authentication Failures",
+            references=["https://cwe.mitre.org/data/definitions/798.html"],
         )

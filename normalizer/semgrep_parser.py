@@ -39,6 +39,29 @@ def _extract_cwe(metadata: dict) -> str | None:
     return match.group(0).upper() if match else None
 
 
+# Semgrep prefixes check_id with the rules directory *relative to the working
+# directory*, so the same local rule gets a different id when Semgrep runs from
+# another directory (e.g. a re-validation sandbox). Cut everything before our
+# rules package so ids (and therefore finding ids) are stable everywhere.
+_LOCAL_RULES_MARKER = "scanners.semgrep.rules."
+
+
+def _canonical_rule_id(check_id: str) -> str:
+    index = check_id.find(_LOCAL_RULES_MARKER)
+    return check_id[index:] if index > 0 else check_id
+
+
+def _as_list(value) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+
+def _extract_owasp(metadata: dict) -> str | None:
+    owasp = _as_list(metadata.get("owasp"))
+    return owasp[0].strip()[:100] if owasp else None
+
+
 def _finding_type(metadata: dict, rule_id: str) -> str:
     if isinstance(metadata.get("finding_type"), str) and metadata["finding_type"].strip():
         return metadata["finding_type"].strip()
@@ -76,7 +99,7 @@ class SemgrepParser(ScannerParser):
         return findings
 
     def _parse_result(self, result: dict, source_root: Path | None) -> NormalizedFinding:
-        rule_id = result["check_id"]
+        rule_id = _canonical_rule_id(result["check_id"])
         path = result["path"]
         start_line = int(result["start"]["line"])
         end_line = int(result.get("end", {}).get("line", start_line))
@@ -107,4 +130,7 @@ class SemgrepParser(ScannerParser):
             evidence=evidence,
             rule_id=rule_id,
             cwe=_extract_cwe(metadata),
+            category="sast",
+            owasp=_extract_owasp(metadata),
+            references=_as_list(metadata.get("references")),
         )

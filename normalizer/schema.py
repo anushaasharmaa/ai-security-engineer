@@ -17,8 +17,9 @@ class Severity(str, Enum):
 
 class FindingStatus(str, Enum):
     OPEN = "OPEN"
-    # The midterm pipeline only ever produces OPEN. The other values exist so the
-    # final phase (triage / remediation) does not need a schema change.
+    #: a draft pull request with a verified fix exists, waiting for human review/merge
+    IN_REMEDIATION = "IN_REMEDIATION"
+    #: no longer reported by a later scan of the same target
     RESOLVED = "RESOLVED"
     IGNORED = "IGNORED"
 
@@ -41,6 +42,18 @@ class NormalizedFinding(BaseModel):
     cwe: str | None = None
     status: FindingStatus = FindingStatus.OPEN
     timestamp: datetime = Field(default_factory=utc_now)
+    # --- Final-phase fields (all optional, so midterm reports stay valid) ---
+    #: sast | secret | dependency | container | iac
+    category: str | None = Field(default=None, max_length=20)
+    owasp: str | None = Field(default=None, max_length=100)
+    #: CVE / GHSA identifier for dependency and container findings
+    cve: str | None = Field(default=None, max_length=50)
+    package_name: str | None = Field(default=None, max_length=255)
+    installed_version: str | None = Field(default=None, max_length=100)
+    fixed_version: str | None = Field(default=None, max_length=255)
+    #: IaC resource ("aws_s3_bucket.uploads") or container image reference
+    resource: str | None = Field(default=None, max_length=255)
+    references: list[str] = Field(default_factory=list)
 
     @field_validator("severity", mode="before")
     @classmethod
@@ -56,6 +69,12 @@ class NormalizedFinding(BaseModel):
         if not value.startswith("CWE-") or not value[4:].isdigit():
             raise ValueError("cwe must look like 'CWE-89'")
         return value
+
+    @field_validator("references")
+    @classmethod
+    def _limit_references(cls, value):
+        # Keep rows small and only store http(s) links (they are rendered as links).
+        return [v for v in value if isinstance(v, str) and v.startswith(("http://", "https://"))][:10]
 
 
 def make_finding_id(scanner: str, rule_id: str | None, file_path: str | None,

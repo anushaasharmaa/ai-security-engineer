@@ -20,7 +20,10 @@ def test_post_list_then_get(client, normalized_findings):
     assert len(listed) == 9
     assert listed[0]["severity"] == "CRITICAL"   # most severe first
     assert {"id", "scanner", "finding_type", "severity", "title", "description", "file_path",
-            "line_number", "evidence", "rule_id", "cwe", "status", "timestamp"} == set(listed[0])
+            "line_number", "evidence", "rule_id", "cwe", "status", "timestamp",
+            # additive final-phase fields
+            "category", "owasp", "cve", "package_name", "installed_version", "fixed_version", "resource",
+            "references"} == set(listed[0])
 
 
 def test_post_single_object(client, normalized_findings):
